@@ -1496,6 +1496,212 @@ class TestInTotoVerifyThresholdsGpgSubkeys(
         with self.assertRaises(ThresholdVerificationError):
             verify_link_signature_thresholds(layout, chain_link_dict)
 
+    def test_verify_link_signature_thresholds__sibling_subkey_rejected(self):
+        """Authorizing subkey1 must reject a link signed by sibling subkey2."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+        subkey2 = "732d722578f71a9ec967a64bfead922c91eb7351"
+
+        link_by_sub2 = Metablock(signed=Link(name=self.step_name))
+        link_by_sub2.sign_gpg(f"{subkey2}!", self.gnupg_home)
+        self.assertEqual(link_by_sub2.signatures[0]["keyid"], subkey2)
+
+        # Stored under authorized subkey1's keyid (e.g. name.<subkey1[:8]>.link)
+        chain_link_dict = {self.step_name: {subkey1: link_by_sub2}}
+        layout = Layout(
+            steps=[Step(name=self.step_name, pubkeys=[subkey1], threshold=1)],
+            keys={
+                masterkey: securesystemslib._gpg.functions.export_pubkey(
+                    masterkey, self.gnupg_home
+                )
+            },
+        )
+        with self.assertRaises(ThresholdVerificationError):
+            verify_link_signature_thresholds(layout, chain_link_dict)
+
+    def test_verify_link_signature_thresholds__subkey_rejects_master_sig(self):
+        """Authorizing only a subkey rejects a signature from its master key."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+
+        # Force GnuPG to sign with the master key itself, not a subkey
+        link_by_master = Metablock(signed=Link(name=self.step_name))
+        link_by_master.sign_gpg(f"{masterkey}!", self.gnupg_home)
+        self.assertEqual(link_by_master.signatures[0]["keyid"], masterkey)
+
+        chain_link_dict = {self.step_name: {subkey1: link_by_master}}
+        layout = Layout(
+            steps=[Step(name=self.step_name, pubkeys=[subkey1], threshold=1)],
+            keys={
+                masterkey: securesystemslib._gpg.functions.export_pubkey(
+                    masterkey, self.gnupg_home
+                )
+            },
+        )
+        with self.assertRaises(ThresholdVerificationError):
+            verify_link_signature_thresholds(layout, chain_link_dict)
+
+    def test_verify_subkey_thresholds_explicit_sibling_subkeys(self):
+        """Two explicitly authorized sibling subkeys still count only once."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+        subkey2 = "732d722578f71a9ec967a64bfead922c91eb7351"
+
+        link1 = Metablock(signed=Link(name=self.step_name))
+        link1.sign_gpg(f"{subkey1}!", self.gnupg_home)
+        self.assertEqual(link1.signatures[0]["keyid"], subkey1)
+        link2 = Metablock(signed=Link(name=self.step_name))
+        link2.sign_gpg(f"{subkey2}!", self.gnupg_home)
+        self.assertEqual(link2.signatures[0]["keyid"], subkey2)
+
+        chain_link_dict = {self.step_name: {subkey1: link1, subkey2: link2}}
+        layout = Layout(
+            steps=[
+                Step(
+                    name=self.step_name,
+                    pubkeys=[subkey1, subkey2],
+                    threshold=2,
+                )
+            ],
+            keys={
+                masterkey: securesystemslib._gpg.functions.export_pubkey(
+                    masterkey, self.gnupg_home
+                )
+            },
+        )
+        with (
+            self.assertRaises(ThresholdVerificationError),
+            patch("in_toto.verifylib.LOG") as mock_log,
+        ):
+            verify_link_signature_thresholds(layout, chain_link_dict)
+
+        self.assertTrue(mock_log.warning.called)
+        self.assertEqual(mock_log.warning.call_args[0][1], masterkey)
+
+    def test_verify_subkey_thresholds_distinct_master_keys_pass(self):
+        """Authorized subkeys from two distinct master keys meet threshold 2."""
+        masterkey1 = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+        masterkey2 = self.gpg_key_0c8a17
+        subkey2 = self.gpg_key_d92439
+
+        link1 = Metablock(signed=Link(name=self.step_name))
+        link1.sign_gpg(f"{subkey1}!", self.gnupg_home)
+        self.assertEqual(link1.signatures[0]["keyid"], subkey1)
+        link2 = Metablock(signed=Link(name=self.step_name))
+        link2.sign_gpg(f"{subkey2}!", self.gnupg_home)
+        self.assertEqual(link2.signatures[0]["keyid"], subkey2)
+
+        chain_link_dict = {self.step_name: {subkey1: link1, subkey2: link2}}
+        layout = Layout(
+            steps=[
+                Step(
+                    name=self.step_name,
+                    pubkeys=[subkey1, subkey2],
+                    threshold=2,
+                )
+            ],
+            keys={
+                masterkey1: securesystemslib._gpg.functions.export_pubkey(
+                    masterkey1, self.gnupg_home
+                ),
+                masterkey2: self.pub_key_dict[masterkey2],
+            },
+        )
+        verified = verify_link_signature_thresholds(layout, chain_link_dict)
+        self.assertEqual(
+            set(verified[self.step_name].keys()), {subkey1, subkey2}
+        )
+
+    def test_verify_subkey_thresholds_master_and_subkey_count_once(self):
+        """Authorizing both master and its own subkey counts only once."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+
+        link_sub = Metablock(signed=Link(name=self.step_name))
+        link_sub.sign_gpg(f"{subkey1}!", self.gnupg_home)
+        self.assertEqual(link_sub.signatures[0]["keyid"], subkey1)
+        link_master = Metablock(signed=Link(name=self.step_name))
+        link_master.sign_gpg(f"{masterkey}!", self.gnupg_home)
+        self.assertEqual(link_master.signatures[0]["keyid"], masterkey)
+
+        chain_link_dict = {
+            self.step_name: {subkey1: link_sub, masterkey: link_master}
+        }
+        layout = Layout(
+            steps=[
+                Step(
+                    name=self.step_name,
+                    pubkeys=[subkey1, masterkey],
+                    threshold=2,
+                )
+            ],
+            keys={
+                masterkey: securesystemslib._gpg.functions.export_pubkey(
+                    masterkey, self.gnupg_home
+                )
+            },
+        )
+        with self.assertRaises(ThresholdVerificationError):
+            verify_link_signature_thresholds(layout, chain_link_dict)
+
+    def test_verify_thresholds_skip_expired_authorized_subkey(self):
+        """An explicitly authorized expired subkey raises KeyExpirationError."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+
+        bundle = copy.deepcopy(
+            securesystemslib._gpg.functions.export_pubkey(
+                masterkey, self.gnupg_home
+            )
+        )
+        bundle["subkeys"][subkey1]["creation_time"] = 1
+        bundle["subkeys"][subkey1]["validity_period"] = 1
+
+        link1 = Metablock(signed=Link(name=self.step_name))
+        link1.sign_gpg(f"{subkey1}!", self.gnupg_home)
+        self.assertEqual(link1.signatures[0]["keyid"], subkey1)
+
+        chain_link_dict = {self.step_name: {subkey1: link1}}
+        layout = Layout(
+            steps=[Step(name=self.step_name, pubkeys=[subkey1], threshold=1)],
+            keys={masterkey: bundle},
+        )
+        with (
+            self.assertRaises(ThresholdVerificationError),
+            patch("in_toto.verifylib.LOG") as mock_log,
+        ):
+            verify_link_signature_thresholds(layout, chain_link_dict)
+
+        self.assertEqual(mock_log.info.call_args[0][0], "Skipping link. %s")
+        self.assertIsInstance(mock_log.info.call_args[0][1], KeyExpirationError)
+
+    def test_verify_thresholds_authorized_subkey_of_expired_master_parity(self):
+        """Valid subkey under expired master keeps existing sslib behavior."""
+        masterkey = "40e692c3ae03f6b88dff95d0d2c9fe930766998d"
+        subkey1 = "35830aa342b9fea0178876b02b25647ff0ef59fe"
+
+        bundle = copy.deepcopy(
+            securesystemslib._gpg.functions.export_pubkey(
+                masterkey, self.gnupg_home
+            )
+        )
+        bundle["creation_time"] = 1
+        bundle["validity_period"] = 1
+        bundle["subkeys"][subkey1]["validity_period"] = 0
+
+        link1 = Metablock(signed=Link(name=self.step_name))
+        link1.sign_gpg(f"{subkey1}!", self.gnupg_home)
+        self.assertEqual(link1.signatures[0]["keyid"], subkey1)
+
+        chain_link_dict = {self.step_name: {subkey1: link1}}
+        layout = Layout(
+            steps=[Step(name=self.step_name, pubkeys=[subkey1], threshold=1)],
+            keys={masterkey: bundle},
+        )
+        verified = verify_link_signature_thresholds(layout, chain_link_dict)
+        self.assertIn(subkey1, verified[self.step_name])
+
     def test_verify_thresholds_skip_expired_key(self):
         """Verify that a link signed with an expired key is skipped.
 
