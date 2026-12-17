@@ -19,19 +19,13 @@
 
 import binascii
 
-from securesystemslib import exceptions
-from securesystemslib._gpg import util as gpg_util
-from securesystemslib._gpg.exceptions import PacketParsingError
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric import (
+    ed25519 as pyca_ed25519,
+)
 
-CRYPTO = True
-NO_CRYPTO_MSG = "EdDSA key support for GPG requires the cryptography library"
-try:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric import (
-        ed25519 as pyca_ed25519,
-    )
-except ImportError:
-    CRYPTO = False
+from in_toto._gpg import util as gpg_util
+from in_toto._gpg.exceptions import PacketParsingError
 
 # ECC Curve OID (see RFC4880-bis8 9.2.)
 ED25519_PUBLIC_KEY_OID = bytearray.fromhex("2B 06 01 04 01 DA 47 0F 01")
@@ -57,7 +51,7 @@ def get_pubkey_params(data):
             public-key algorithm of this key.
 
     <Exceptions>
-      securesystemslib._gpg.exceptions.PacketParsingError or IndexError:
+      in_toto._gpg.exceptions.PacketParsingError or IndexError:
             if the public key data is malformed.
 
     <Side Effects>
@@ -160,19 +154,11 @@ def create_pubkey(pubkey_info):
       pubkey_info:
             The ED25519 public key dict.
 
-    <Exceptions>
-
-      securesystemslib.exceptions.UnsupportedLibraryError if
-        the cryptography module is unavailable
-
     <Returns>
       A cryptography.hazmat.primitives.asymmetric.ed25519.Ed25519PublicKey based
       on the passed pubkey_info.
 
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     public_bytes = binascii.unhexlify(pubkey_info["keyval"]["public"]["q"])
     public_key = pyca_ed25519.Ed25519PublicKey.from_public_bytes(public_bytes)
 
@@ -193,7 +179,7 @@ def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):
               A DSA public key dict.
 
       hash_algorithm_id:
-              one of SHA1, SHA256, SHA512 (see securesystemslib._gpg.constants)
+              one of SHA1, SHA256, SHA512 (see in_toto._gpg.constants)
               used to verify the signature
               NOTE: Overrides any hash algorithm specification in "pubkey_info"'s
               "hashes" or "method" fields.
@@ -202,20 +188,14 @@ def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):
               The signed bytes against which the signature is verified
 
     <Exceptions>
-      securesystemslib.exceptions.UnsupportedLibraryError if:
-        the cryptography module is unavailable
-
       ValueError:
         if the passed hash_algorithm_id is not supported (see
-        securesystemslib._gpg.util.get_hashing_class)
+        in_toto._gpg.util.get_hashing_class)
 
     <Returns>
       True if signature verification passes and False otherwise.
 
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     hasher = gpg_util.get_hashing_class(hash_algorithm_id)
 
     pubkey_object = create_pubkey(pubkey_info)

@@ -17,19 +17,12 @@
 
 import binascii
 
-CRYPTO = True
-NO_CRYPTO_MSG = "RSA key support for GPG requires the cryptography library"
-try:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat import backends
-    from cryptography.hazmat.primitives.asymmetric import padding, rsa, utils
-except ImportError:
-    CRYPTO = False
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat import backends
+from cryptography.hazmat.primitives.asymmetric import padding, rsa, utils
 
-# ruff: noqa: E402
-from securesystemslib import exceptions
-from securesystemslib._gpg import util as gpg_util
-from securesystemslib._gpg.exceptions import PacketParsingError
+from in_toto._gpg import util as gpg_util
+from in_toto._gpg.exceptions import PacketParsingError
 
 
 def create_pubkey(pubkey_info):
@@ -42,18 +35,11 @@ def create_pubkey(pubkey_info):
       pubkey_info:
               An RSA pubkey dict.
 
-    <Exceptions>
-      securesystemslib.exceptions.UnsupportedLibraryError if
-        the cryptography module is unavailable
-
     <Returns>
       A cryptography.hazmat.primitives.asymmetric.rsa.RSAPublicKey based on the
       passed pubkey_info.
 
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     e = int(pubkey_info["keyval"]["public"]["e"], 16)
     n = int(pubkey_info["keyval"]["public"]["n"], 16)
     pubkey = rsa.RSAPublicNumbers(e, n).public_key(backends.default_backend())
@@ -72,7 +58,7 @@ def get_pubkey_params(data):
              in the fifth paragraph of section 5.5.2.
 
     <Exceptions>
-      securesystemslib._gpg.exceptions.PacketParsingError:
+      in_toto._gpg.exceptions.PacketParsingError:
              if the public key parameters are malformed
 
     <Side Effects>
@@ -113,7 +99,7 @@ def get_signature_params(data):
              in the third paragraph of section 5.2.2.
 
     <Exceptions>
-      securesystemslib._gpg.exceptions.PacketParsingError:
+      in_toto._gpg.exceptions.PacketParsingError:
              if the public key parameters are malformed
 
     <Side Effects>
@@ -150,26 +136,20 @@ def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):
               The signed bytes against which the signature is verified
 
       hash_algorithm_id:
-              one of SHA1, SHA256, SHA512 (see securesystemslib._gpg.constants)
+              one of SHA1, SHA256, SHA512 (see in_toto._gpg.constants)
               used to verify the signature
               NOTE: Overrides any hash algorithm specification in "pubkey_info"'s
               "hashes" or "method" fields.
 
     <Exceptions>
-      securesystemslib.exceptions.UnsupportedLibraryError if:
-        the cryptography module is unavailable
-
       ValueError:
         if the passed hash_algorithm_id is not supported (see
-        securesystemslib._gpg.util.get_hashing_class)
+        in_toto._gpg.util.get_hashing_class)
 
     <Returns>
       True if signature verification passes and False otherwise
 
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     hasher = gpg_util.get_hashing_class(hash_algorithm_id)
 
     pubkey_object = create_pubkey(pubkey_info)

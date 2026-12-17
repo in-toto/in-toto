@@ -26,9 +26,8 @@ import logging
 import sys
 from getpass import getpass
 
-from securesystemslib._gpg import functions as gpg_interface
-
 from in_toto import __version__, exceptions
+from in_toto._gpg import functions as gpg_interface
 from in_toto.common_args import (
     GPG_HOME_ARGS,
     GPG_HOME_KWARGS,

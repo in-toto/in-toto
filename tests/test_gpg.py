@@ -31,7 +31,7 @@ import cryptography.hazmat.primitives.hashes as hashing
 from cryptography.hazmat import backends
 from cryptography.hazmat.primitives import serialization
 
-from securesystemslib._gpg.common import (
+from in_toto._gpg.common import (
     _assign_certified_key_info,
     _get_verified_subkeys,
     get_pubkey_bundle,
@@ -39,7 +39,7 @@ from securesystemslib._gpg.common import (
     parse_pubkey_payload,
     parse_signature_packet,
 )
-from securesystemslib._gpg.constants import (
+from in_toto._gpg.constants import (
     PACKET_TYPE_PRIMARY_KEY,
     PACKET_TYPE_SUB_KEY,
     PACKET_TYPE_USER_ATTR,
@@ -49,24 +49,24 @@ from securesystemslib._gpg.constants import (
     SHA512,
     have_gpg,
 )
-from securesystemslib._gpg.dsa import create_pubkey as dsa_create_pubkey
-from securesystemslib._gpg.eddsa import ED25519_SIG_LENGTH
-from securesystemslib._gpg.exceptions import (
+from in_toto._gpg.dsa import create_pubkey as dsa_create_pubkey
+from in_toto._gpg.eddsa import ED25519_SIG_LENGTH
+from in_toto._gpg.exceptions import (
     KeyExpirationError,
     KeyNotFoundError,
     PacketParsingError,
     PacketVersionNotSupportedError,
     SignatureAlgorithmNotSupportedError,
 )
-from securesystemslib._gpg.functions import (
+from in_toto._gpg.functions import (
     _homedir_to_gpg_arg,
     create_signature,
     export_pubkey,
     export_pubkeys,
     verify_signature,
 )
-from securesystemslib._gpg.rsa import create_pubkey as rsa_create_pubkey
-from securesystemslib._gpg.util import (
+from in_toto._gpg.rsa import create_pubkey as rsa_create_pubkey
+from in_toto._gpg.util import (
     get_hashing_class,
     parse_packet_header,
     parse_subpacket_header,
@@ -103,14 +103,14 @@ class TestUtil(unittest.TestCase):
         """Test Windows absolute path conversion for GPG homedir."""
         # Native Gpg4win (.exe) — forward slashes, keep drive letter
         with patch(
-            "securesystemslib._gpg.functions.gpg_command", return_value="gpg.exe"
+            "in_toto._gpg.functions.gpg_command", return_value="gpg.exe"
         ):
             result = _homedir_to_gpg_arg("C:\\Users\\me\\gnupg")
             self.assertEqual(result, "C:/Users/me/gnupg")
 
         # Cygwin/MSYS2 GPG on Windows — cygwin-style path
         with (
-            patch("securesystemslib._gpg.functions.gpg_command", return_value="gpg"),
+            patch("in_toto._gpg.functions.gpg_command", return_value="gpg"),
             patch("os.name", "nt"),
         ):
             result = _homedir_to_gpg_arg("C:\\Users\\me\\gnupg")
@@ -214,7 +214,7 @@ class TestUtil(unittest.TestCase):
 
 @unittest.skipIf(not have_gpg(), "gpg not found")
 class TestCommon(unittest.TestCase):
-    """Test common functions of the securesystemslib._gpg module."""
+    """Test common functions of the in_toto._gpg module."""
 
     @classmethod
     def setUpClass(cls):
@@ -285,7 +285,7 @@ class TestCommon(unittest.TestCase):
         # Create empty packet of unsupported type 66 (bit 0-5) and length 0 and
         # pass as second packet to provoke skipping of unsupported packet
         unsupported_packet = bytearray([0b01111111, 0])
-        with patch("securesystemslib._gpg.common.log") as mock_log:
+        with patch("in_toto._gpg.common.log") as mock_log:
             parse_pubkey_bundle(primary_key_packet + unsupported_packet)
             self.assertTrue(
                 "Ignoring gpg key packet '63'" in mock_log.info.call_args[0][0]
@@ -381,7 +381,7 @@ class TestCommon(unittest.TestCase):
         ]
 
         for bundle, expected_msg in test_data:
-            with patch("securesystemslib._gpg.common.log") as mock_log:
+            with patch("in_toto._gpg.common.log") as mock_log:
                 _assign_certified_key_info(bundle)
                 msg = str(mock_log.info.call_args[0][0])
                 self.assertTrue(expected_msg in msg, f"'{expected_msg}' not in '{msg}'")
@@ -487,7 +487,7 @@ class TestCommon(unittest.TestCase):
         ]
 
         for bundle, expected_msg in test_data:
-            with patch("securesystemslib._gpg.common.log") as mock_log:
+            with patch("in_toto._gpg.common.log") as mock_log:
                 _get_verified_subkeys(bundle)
                 msg = str(mock_log.info.call_args[0][0])
                 self.assertTrue(expected_msg in msg, f"'{expected_msg}' not in '{msg}'")

@@ -36,11 +36,11 @@ import shlex
 from datetime import datetime
 
 import attr
-import securesystemslib._gpg.functions
 import securesystemslib.exceptions
 from dateutil.parser import parse
 from dateutil.relativedelta import relativedelta
 
+import in_toto._gpg.functions
 import in_toto.exceptions
 import in_toto.rulelib
 from in_toto.formats import (
@@ -326,7 +326,7 @@ class Layout(Signable):
 
         Raises:
           securesystemslib.exceptions.FormatError: Arguments are malformed.
-          securesystemslib._gpg.exceptions.KeyNotFoundError: Key cannot be found.
+          in_toto._gpg.exceptions.KeyNotFoundError: Key cannot be found.
 
         Side Effects:
           Calls system gpg command in a subprocess.
@@ -339,7 +339,7 @@ class Layout(Signable):
         if gpg_home:  # pragma: no branch
             _check_str(gpg_home)
 
-        key = securesystemslib._gpg.functions.export_pubkey(  # noqa: SLF001
+        key = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
             gpg_keyid, homedir=gpg_home
         )
         return self.add_functionary_key(key)
@@ -378,7 +378,7 @@ class Layout(Signable):
 
         Raises:
           securesystemslib.exceptions.FormatError: Arguments are malformed.
-          securesystemslib._gpg.exceptions.KeyNotFoundError: A key cannot be found.
+          in_toto._gpg.exceptions.KeyNotFoundError: A key cannot be found.
 
         Side Effects:
           Calls system gpg command in a subprocess.

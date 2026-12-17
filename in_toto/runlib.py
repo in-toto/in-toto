@@ -38,11 +38,9 @@ import tempfile
 import time
 from collections import defaultdict
 
-import securesystemslib._gpg
-import securesystemslib.exceptions
-import securesystemslib.formats
 from securesystemslib.signer import Signer
 
+import in_toto._gpg.functions
 import in_toto.exceptions
 import in_toto.settings
 from in_toto.formats import _check_hex, _check_str, _check_str_list
@@ -507,8 +505,7 @@ def in_toto_run(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0917, RUF
             securesystemslib.exceptions.UnsupportedAlgorithmError:
         Signing errors.
 
-    ValueError, OSError, securesystemslib._gpg.exceptions.CommandError, \
-            securesystemslib._gpg.exceptions.KeyNotFoundError:
+    ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
         gpg signing errors.
 
   Side Effects:
@@ -702,8 +699,7 @@ def in_toto_record_start(  # noqa: PLR0913, PLR0917, RUF100
             securesystemslib.exceptions.UnsupportedAlgorithmError:
         Signing errors.
 
-    ValueError, OSError, securesystemslib._gpg.exceptions.CommandError, \
-            securesystemslib._gpg.exceptions.KeyNotFoundError:
+    ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
         gpg signing errors.
 
   Side Effects:
@@ -890,8 +886,7 @@ def in_toto_record_stop(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0
             securesystemslib.exceptions.UnsupportedAlgorithmError:
         Signing errors.
 
-    ValueError, OSError, securesystemslib._gpg.exceptions.CommandError, \
-            securesystemslib._gpg.exceptions.KeyNotFoundError:
+    ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
         gpg signing errors.
 
   Side Effects:
@@ -967,7 +962,7 @@ def in_toto_record_stop(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0
 
     elif gpg_keyid:
         LOG.info("Verifying preliminary link signature using passed gpg key...")
-        gpg_pubkey = securesystemslib._gpg.functions.export_pubkey(  # noqa: SLF001
+        gpg_pubkey = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
             gpg_keyid, gpg_home
         )
         keyid = gpg_pubkey["keyid"]
@@ -993,7 +988,7 @@ def in_toto_record_stop(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0
         else:
             keyid = link_metadata.signatures[0]["keyid"]
 
-        gpg_pubkey = securesystemslib._gpg.functions.export_pubkey(  # noqa: SLF001
+        gpg_pubkey = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
             keyid, gpg_home
         )
         verification_key = gpg_pubkey

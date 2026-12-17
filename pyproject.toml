@@ -40,6 +40,7 @@ classifiers = [
 ]
 dependencies = [
     "attrs",
+    "cryptography",
     "iso8601",
     "pathspec",
     "python-dateutil",

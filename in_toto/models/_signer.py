@@ -22,8 +22,6 @@
 from dataclasses import dataclass
 from typing import Any, Optional
 
-import securesystemslib._gpg.exceptions as gpg_exceptions
-import securesystemslib._gpg.functions as gpg
 from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
@@ -37,6 +35,9 @@ from securesystemslib.signer import (
     Signer,
     SSlibKey,
 )
+
+import in_toto._gpg.exceptions as gpg_exceptions
+import in_toto._gpg.functions as gpg
 
 
 def load_crypto_signer_from_pkcs8_file(
@@ -163,11 +164,7 @@ class GPGSigner(Signer):
             If the keyid is invalid.
           ValueError: the gpg command failed to create a valid signature.
           OSError: the gpg command is not present or non-executable.
-          securesystemslib.exceptions.UnsupportedLibraryError: the gpg command is
-            not available, or the cryptography library is not installed.
-          securesystemslib._gpg.exceptions.CommandError: the gpg command returned a
-            non-zero exit code.
-          securesystemslib._gpg.exceptions.KeyNotFoundError: the used gpg version is
+          in_toto._gpg.exceptions.KeyNotFoundError: the used gpg version is
             not fully supported and no public key can be found for short keyid.
           Returns:
             Returns a ``GPGSignature`` class instance.
@@ -290,7 +287,6 @@ class GPGKey(Key):
                 )
         except (
             exceptions.FormatError,
-            exceptions.UnsupportedLibraryError,
             gpg_exceptions.KeyExpirationError,
         ) as e:
             raise exceptions.VerificationError(

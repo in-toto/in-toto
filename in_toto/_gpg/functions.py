@@ -22,12 +22,11 @@ import subprocess
 import time
 from pathlib import PureWindowsPath
 
-from securesystemslib import exceptions
-from securesystemslib._gpg.common import (
+from in_toto._gpg.common import (
     get_pubkey_bundle,
     parse_signature_packet,
 )
-from securesystemslib._gpg.constants import (
+from in_toto._gpg.constants import (
     FULLY_SUPPORTED_MIN_VERSION,
     GPG_TIMEOUT,
     NO_GPG_MSG,
@@ -37,13 +36,10 @@ from securesystemslib._gpg.constants import (
     gpg_sign_command,
     have_gpg,
 )
-from securesystemslib._gpg.exceptions import KeyExpirationError
-from securesystemslib._gpg.handlers import SIGNATURE_HANDLERS
-from securesystemslib._gpg.rsa import CRYPTO
+from in_toto._gpg.exceptions import KeyExpirationError
+from in_toto._gpg.handlers import SIGNATURE_HANDLERS
 
 log = logging.getLogger(__name__)
-
-NO_CRYPTO_MSG = "GPG support requires the cryptography library"
 
 
 def _homedir_to_gpg_arg(homedir: str) -> str:
@@ -72,10 +68,10 @@ def create_signature(content, keyid=None, homedir=None, timeout=GPG_TIMEOUT):
       identified by the passed keyid from the gpg keyring at the passed homedir.
 
       The executed base command is defined in
-      securesystemslib._gpg.constants.gpg_sign_command.
+      in_toto._gpg.constants.gpg_sign_command.
 
       NOTE: On not fully supported versions of GPG, i.e. versions below
-      securesystemslib._gpg.constants.FULLY_SUPPORTED_MIN_VERSION the returned
+      in_toto._gpg.constants.FULLY_SUPPORTED_MIN_VERSION the returned
       signature does not contain the full keyid. As a work around, we export the
       public key bundle identified by the short keyid to compute the full keyid
       and add it to the returned signature.
@@ -101,13 +97,9 @@ def create_signature(content, keyid=None, homedir=None, timeout=GPG_TIMEOUT):
 
       OSError:
               If the gpg command is not present, or non-executable,
-              or returned a non-zero exit code
+              or returned a non-zero exit code.
 
-      securesystemslib.exceptions.UnsupportedLibraryError:
-              If the gpg command is not available, or
-              the cryptography library is not installed.
-
-      securesystemslib._gpg.exceptions.KeyNotFoundError:
+      in_toto._gpg.exceptions.KeyNotFoundError:
               If the used gpg version is not fully supported
               and no public key can be found for short keyid.
 
@@ -119,10 +111,7 @@ def create_signature(content, keyid=None, homedir=None, timeout=GPG_TIMEOUT):
 
     """
     if not have_gpg():  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_GPG_MSG)
-
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
+        raise OSError(NO_GPG_MSG)
 
     keyarg = ""
     if keyid:
@@ -221,11 +210,8 @@ def verify_signature(signature_object, pubkey_info, content):
               The content to be verified. (bytes)
 
     <Exceptions>
-      securesystemslib._gpg.exceptions.KeyExpirationError:
+      in_toto._gpg.exceptions.KeyExpirationError:
               if the passed public key has expired
-
-      securesystemslib.exceptions.UnsupportedLibraryError:
-              if the cryptography module is unavailable
 
     <Side Effects>
       None.
@@ -234,9 +220,6 @@ def verify_signature(signature_object, pubkey_info, content):
       True if signature verification passes, False otherwise.
 
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     handler = SIGNATURE_HANDLERS[pubkey_info["type"]]
     sig_keyid = signature_object["keyid"]
 
@@ -270,8 +253,7 @@ def export_pubkey(keyid, homedir=None, timeout=GPG_TIMEOUT):
       timeout (optional): gpg command timeout in seconds. Default is 10.
 
     Raises:
-      UnsupportedLibraryError: The gpg command or pyca/cryptography are not
-          available.
+      OSError: The gpg command is not available.
       KeyNotFoundError: No key or subkey was found for that keyid.
 
     Side Effects:
@@ -282,10 +264,7 @@ def export_pubkey(keyid, homedir=None, timeout=GPG_TIMEOUT):
 
     """
     if not have_gpg():  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_GPG_MSG)
-
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
+        raise OSError(NO_GPG_MSG)
 
     homearg = ""
     if homedir:
@@ -319,8 +298,7 @@ def export_pubkeys(keyids, homedir=None, timeout=GPG_TIMEOUT):
     Raises:
       TypeError: Keyids is not iterable.
       ValueError: A Keyid is not a string.
-      UnsupportedLibraryError: The gpg command or pyca/cryptography are not
-          available.
+      OSError: The gpg command is not available.
       KeyNotFoundError: No key or subkey was found for that keyid.
 
     Side Effects:

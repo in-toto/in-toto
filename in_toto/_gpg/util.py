@@ -22,18 +22,11 @@ import binascii
 import logging
 import struct
 
-CRYPTO = True
-NO_CRYPTO_MSG = "gpg.utils requires the cryptography library"
-try:
-    from cryptography.hazmat import backends
-    from cryptography.hazmat.primitives import hashes as hashing
-except ImportError:
-    CRYPTO = False
+from cryptography.hazmat import backends
+from cryptography.hazmat.primitives import hashes as hashing
 
-# ruff: noqa: E402
-from securesystemslib import exceptions
-from securesystemslib._gpg import constants
-from securesystemslib._gpg.exceptions import PacketParsingError
+from in_toto._gpg import constants
+from in_toto._gpg.exceptions import PacketParsingError
 
 log = logging.getLogger(__name__)
 
@@ -79,19 +72,12 @@ def hash_object(headers, algorithm, content):
 
       content: the signed content
 
-    <Exceptions>
-      securesystemslib.exceptions.UnsupportedLibraryError if:
-        the cryptography module is unavailable
-
     <Side Effects>
       None
 
     <Returns>
       The RFC4880-compliant hashed buffer
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     # As per RFC4880 Section 5.2.4., we need to hash the content,
     # signature headers and add a very opinionated trailing header
     hasher = hashing.Hash(algorithm, backend=backends.default_backend())
@@ -114,11 +100,11 @@ def parse_packet_header(data, expected_type=None):  # noqa: PLR0912
 
       expected_type: (optional)
               Used to error out if the packet does not have the expected
-              type. See securesystemslib._gpg.constants.PACKET_TYPE_* for
+              type. See in_toto._gpg.constants.PACKET_TYPE_* for
               available types.
 
     <Exceptions>
-      securesystemslib._gpg.exceptions.PacketParsingError
+      in_toto._gpg.exceptions.PacketParsingError
               If the new format packet length encodes a partial body length
               If the old format packet length encodes an indeterminate length
               If header or body length could not be determined
@@ -219,19 +205,12 @@ def compute_keyid(pubkey_packet_data):
     <Arguments>
       pubkey_packet_data: the public-key packet buffer
 
-    <Exceptions>
-      securesystemslib.exceptions.UnsupportedLibraryError if:
-        the cryptography module is unavailable
-
     <Side Effects>
       None
 
     <Returns>
       The RFC4880-compliant hashed buffer
     """
-    if not CRYPTO:  # pragma: no cover
-        raise exceptions.UnsupportedLibraryError(NO_CRYPTO_MSG)
-
     hasher = hashing.Hash(
         hashing.SHA1(),  # noqa: S303
         backend=backends.default_backend(),
@@ -314,7 +293,7 @@ def get_hashing_class(hash_algorithm_id):
 
     <Arguments>
       hash_algorithm_id:
-              one of SHA1, SHA256, SHA512 (see securesystemslib._gpg.constants)
+              one of SHA1, SHA256, SHA512 (see in_toto._gpg.constants)
 
     <Exceptions>
       ValueError

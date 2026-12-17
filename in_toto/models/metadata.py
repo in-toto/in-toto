@@ -27,7 +27,6 @@ from copy import deepcopy
 from typing import Union
 
 import attr
-import securesystemslib._gpg.functions
 import securesystemslib.exceptions
 import securesystemslib.formats
 from securesystemslib.dsse import Envelope as SSlibEnvelope
@@ -37,6 +36,7 @@ from securesystemslib.exceptions import (
 )
 from securesystemslib.signer import Key, Signature, Signer
 
+import in_toto._gpg.functions
 from in_toto.exceptions import InvalidMetadata, SignatureVerificationError
 from in_toto.formats import _check_public_key, _check_signature
 from in_toto.models._signer import GPGSigner
@@ -325,8 +325,7 @@ class Metablock(Metadata, ValidationMixin):
           default gpg home directory is used.
 
     Raises:
-      ValueError, OSError, securesystemslib._gpg.exceptions.CommandError, \
-            securesystemslib._gpg.exceptions.KeyNotFoundError:
+      ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
         gpg signing errors.
 
     Side Effects:
@@ -336,7 +335,7 @@ class Metablock(Metadata, ValidationMixin):
       The signature.
 
     """
-        signature = securesystemslib._gpg.functions.create_signature(  # noqa: SLF001
+        signature = in_toto._gpg.functions.create_signature(  # noqa: SLF001
             self.signed.signable_bytes, gpg_keyid, gpg_home
         )
 
@@ -364,7 +363,7 @@ class Metablock(Metadata, ValidationMixin):
               key keyid, or the matching signature is malformed, or the matching
               signature is invalid.
 
-          securesystemslib._gpg.exceptions.KeyExpirationError: Passed verification
+          in_toto._gpg.exceptions.KeyExpirationError: Passed verification
               key is an expired gpg key.
 
         """
@@ -390,7 +389,7 @@ class Metablock(Metadata, ValidationMixin):
 
         valid = False
         if "signature" in signature and "other_headers" in signature:
-            valid = securesystemslib._gpg.functions.verify_signature(  # noqa: SLF001
+            valid = in_toto._gpg.functions.verify_signature(  # noqa: SLF001
                 signature, verification_key, self.signed.signable_bytes
             )
 

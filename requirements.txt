@@ -8,6 +8,7 @@
 # triggers CI/CD builds to automatically test against updated dependencies.
 securesystemslib[crypto]>=1.0.0
 attrs
+cryptography
 python-dateutil
 iso8601
 pathspec
