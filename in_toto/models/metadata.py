@@ -27,7 +27,6 @@ from copy import deepcopy
 from typing import Union
 
 import attr
-import securesystemslib._gpg.functions
 import securesystemslib.exceptions
 import securesystemslib.formats
 from securesystemslib.dsse import Envelope as SSlibEnvelope
@@ -37,6 +36,7 @@ from securesystemslib.exceptions import (
 )
 from securesystemslib.signer import Key, Signature, Signer
 
+from in_toto._gpg import functions as gpg_functions
 from in_toto.exceptions import InvalidMetadata, SignatureVerificationError
 from in_toto.formats import _check_public_key, _check_signature
 from in_toto.models._signer import GPGSigner
@@ -314,29 +314,28 @@ class Metablock(Metadata, ValidationMixin):
     def sign_gpg(self, gpg_keyid=None, gpg_home=None):
         """Creates signature over signable with gpg and adds it to signatures.
 
-    Uses the UTF-8 encoded canonical JSON byte representation of the signable
-    attribute to create signatures deterministically.
+        Uses the UTF-8 encoded canonical JSON byte representation of the signable
+        attribute to create signatures deterministically.
 
-    Arguments:
-      gpg_keyid (optional): A keyid used to identify a local gpg signing key.
-          If omitted the default signing key is used.
+        Arguments:
+          gpg_keyid (optional): A keyid used to identify a local gpg signing key.
+              If omitted the default signing key is used.
 
-      gpg_home (optional): A path to the gpg home directory. If not set the
-          default gpg home directory is used.
+          gpg_home (optional): A path to the gpg home directory. If not set the
+              default gpg home directory is used.
 
-    Raises:
-      ValueError, OSError, securesystemslib._gpg.exceptions.CommandError, \
-            securesystemslib._gpg.exceptions.KeyNotFoundError:
-        gpg signing errors.
+        Raises:
+          ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
+            gpg signing errors.
 
-    Side Effects:
-      Calls system gpg command in a subprocess.
+        Side Effects:
+          Calls system gpg command in a subprocess.
 
-    Returns:
-      The signature.
+        Returns:
+          The signature.
 
-    """
-        signature = securesystemslib._gpg.functions.create_signature(  # noqa: SLF001
+        """
+        signature = gpg_functions.create_signature(
             self.signed.signable_bytes, gpg_keyid, gpg_home
         )
 
@@ -364,7 +363,7 @@ class Metablock(Metadata, ValidationMixin):
               key keyid, or the matching signature is malformed, or the matching
               signature is invalid.
 
-          securesystemslib._gpg.exceptions.KeyExpirationError: Passed verification
+          in_toto._gpg.exceptions.KeyExpirationError: Passed verification
               key is an expired gpg key.
 
         """
@@ -390,7 +389,7 @@ class Metablock(Metadata, ValidationMixin):
 
         valid = False
         if "signature" in signature and "other_headers" in signature:
-            valid = securesystemslib._gpg.functions.verify_signature(  # noqa: SLF001
+            valid = gpg_functions.verify_signature(
                 signature, verification_key, self.signed.signable_bytes
             )
 

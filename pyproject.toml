@@ -9,7 +9,8 @@ build-backend = "hatchling.build"
 name = "in-toto"
 description = "A framework to define and secure the integrity of software supply chains"
 readme = "README.md"
-license = "Apache-2.0"
+license = "Apache-2.0 AND MIT"
+license-files = ["LICENSE", "in_toto/_gpg/LICENSE"]
 requires-python = ">=3.9"
 authors = [
     { name = "New York University: Secure Systems Lab", email = "in-toto-dev@googlegroups.com" },
@@ -22,7 +23,6 @@ keywords = [
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Natural Language :: English",
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: POSIX",
@@ -40,6 +40,7 @@ classifiers = [
 ]
 dependencies = [
     "attrs",
+    "cryptography",
     "iso8601",
     "pathspec",
     "python-dateutil",

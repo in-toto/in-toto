@@ -34,7 +34,6 @@ import iso8601
 import securesystemslib.exceptions
 import securesystemslib.formats
 from dateutil import tz
-from securesystemslib._gpg.exceptions import KeyExpirationError
 
 import in_toto.formats
 import in_toto.models.layout
@@ -42,6 +41,7 @@ import in_toto.models.link
 import in_toto.rulelib
 import in_toto.runlib
 import in_toto.settings
+from in_toto._gpg.exceptions import KeyExpirationError
 from in_toto.exceptions import (
     BadReturnValueError,
     LayoutExpiredError,
@@ -382,7 +382,7 @@ def verify_metadata_signatures(metadata, keys_dict):
         if an empty verification key dictionary was passed, or
         if any of the passed verification keys fails to verify a signature.
 
-      securesystemslib._gpg.exceptions.KeyExpirationError:
+      in_toto._gpg.exceptions.KeyExpirationError:
         if any of the passed verification keys is an expired gpg key
 
     """
