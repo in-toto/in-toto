@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Module Name>
   common.py
@@ -625,7 +627,7 @@ def get_pubkey_bundle(data, keyid):
         [master_public_key] + list(sub_public_keys.values())
     ):
         if public_key and public_key["keyid"].endswith(keyid.lower()):
-            if idx > 1:
+            if idx > 0:
                 log.debug(
                     "Exporting master key '%s' including subkeys '%s' for"
                     " passed keyid '%s'.",
@@ -647,8 +649,7 @@ def get_pubkey_bundle(data, keyid):
     return master_public_key
 
 
-# ruff: noqa: PLR0912, PLR0915
-def parse_signature_packet(  # noqa: C901
+def parse_signature_packet(  # noqa: C901, PLR0912, PLR0915
     data,
     supported_signature_types=None,
     supported_hash_algorithms=None,

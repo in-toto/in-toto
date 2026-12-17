@@ -36,7 +36,7 @@ from securesystemslib.exceptions import (
 )
 from securesystemslib.signer import Key, Signature, Signer
 
-import in_toto._gpg.functions
+from in_toto._gpg import functions as gpg_functions
 from in_toto.exceptions import InvalidMetadata, SignatureVerificationError
 from in_toto.formats import _check_public_key, _check_signature
 from in_toto.models._signer import GPGSigner
@@ -335,7 +335,7 @@ class Metablock(Metadata, ValidationMixin):
           The signature.
 
         """
-        signature = in_toto._gpg.functions.create_signature(  # noqa: SLF001
+        signature = gpg_functions.create_signature(
             self.signed.signable_bytes, gpg_keyid, gpg_home
         )
 
@@ -389,7 +389,7 @@ class Metablock(Metadata, ValidationMixin):
 
         valid = False
         if "signature" in signature and "other_headers" in signature:
-            valid = in_toto._gpg.functions.verify_signature(  # noqa: SLF001
+            valid = gpg_functions.verify_signature(
                 signature, verification_key, self.signed.signable_bytes
             )
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Program Name>
   test_gpg.py
@@ -10,7 +12,7 @@
   Nov 15, 2017
 
 <Copyright>
-  See LICENSE for licensing information.
+  See in_toto/_gpg/LICENSE for licensing information.
 
 <Purpose>
   Test gpg/pgp-related functions.
@@ -19,6 +21,7 @@
 
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -48,7 +51,6 @@ from in_toto._gpg.constants import (
     SHA256,
     SHA512,
     gpg_command,
-    gpg_version_command,
     have_gpg,
     is_available_gnupg,
 )
@@ -91,7 +93,6 @@ class GPGTestUtils:
             raise error
 
 
-@unittest.skipIf(not have_gpg(), "gpg not found")
 class TestUtil(unittest.TestCase):
     """Test util functions."""
 
@@ -126,18 +127,30 @@ class TestUtil(unittest.TestCase):
             self.assertEqual(result, "relative/gnupg")
 
         # POSIX — unchanged
-        with patch("os.name", "posix"):
+        p_gpg = patch("in_toto._gpg.functions.gpg_command", return_value="gpg")
+        with p_gpg, patch("os.name", "posix"):
             result = _homedir_to_gpg_arg("/home/user/gpg")
             self.assertEqual(result, "/home/user/gpg")
 
     def test_gpg_command_discovery(self):
-        """Test gpg_command, is_available_gnupg, and gpg_version_command."""
+        """Test gpg_command and is_available_gnupg."""
+        self.addCleanup(is_available_gnupg.cache_clear)
+
         # Explicit timeout passed to is_available_gnupg
-        with patch("in_toto._gpg.constants.subprocess.run") as mock_run:
+        run_target = "in_toto._gpg.constants.subprocess.run"
+        with patch(run_target) as mock_run:
             is_available_gnupg.cache_clear()
             self.assertTrue(is_available_gnupg("custom-gpg", timeout=5))
             self.assertEqual(mock_run.call_args.kwargs["timeout"], 5)
-            is_available_gnupg.cache_clear()
+
+        # is_available_gnupg returns False on OSError or TimeoutExpired
+        for exc in (
+            OSError("no such binary"),
+            subprocess.TimeoutExpired("g", 1),
+        ):
+            with patch(run_target, side_effect=exc):
+                is_available_gnupg.cache_clear()
+                self.assertFalse(is_available_gnupg("missing-gpg"))
 
         env_target = "in_toto._gpg.constants.GPG_ENV_COMMAND"
         avail_target = "in_toto._gpg.constants.is_available_gnupg"
@@ -146,7 +159,6 @@ class TestUtil(unittest.TestCase):
         p_env = patch(env_target, "env-gpg")
         with p_env, patch(avail_target, return_value=True):
             self.assertEqual(gpg_command(), "env-gpg")
-            self.assertEqual(gpg_version_command(), ["env-gpg", "--version"])
 
         # GNUPG env var unavailable falls through to empty string
         p_missing = patch(env_target, "missing-gpg")
@@ -160,9 +172,41 @@ class TestUtil(unittest.TestCase):
         with patch(env_target, None), p_avail_gpg2:
             self.assertEqual(gpg_command(), "gpg2")
 
+        # Falls back to gpg when gpg2 is unavailable
+        p_avail_gpg1 = patch(avail_target, side_effect=lambda cmd: cmd == "gpg")
+        with patch(env_target, None), p_avail_gpg1:
+            self.assertEqual(gpg_command(), "gpg")
+
         # Neither gpg2 nor gpg available
         with patch(env_target, None), patch(avail_target, return_value=False):
             self.assertEqual(gpg_command(), "")
+
+    def test_no_gpg_raises_oserror(self):
+        """Test create_signature and export_pubkey raise OSError without gpg."""
+        with patch("in_toto._gpg.functions.have_gpg", return_value=False):
+            with self.assertRaises(OSError):
+                create_signature(b"data")
+            with self.assertRaises(OSError):
+                export_pubkey("deadbeef")
+
+    def test_eddsa_get_pubkey_params_errors(self):
+        """Test eddsa.get_pubkey_params rejects malformed curve OID and MPIs."""
+        valid_oid = (
+            bytes([len(ED25519_PUBLIC_KEY_OID)]) + ED25519_PUBLIC_KEY_OID
+        )
+        # Bad curve OID
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(bytearray(b"\x01\x00"))
+        # Bad MPI bit length (encodes 32 bytes instead of 33)
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(
+                bytearray(valid_oid + b"\x01\x00" + b"\x00" * 32)
+            )
+        # Bad MPI prefix (0x41 instead of 0x40)
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(
+                bytearray(valid_oid + b"\x01\x07\x41" + b"\x00" * 32)
+            )
 
     def test_parse_packet_header(self):
         """Test parse_packet_header with manually crafted data."""
@@ -255,7 +299,6 @@ class TestUtil(unittest.TestCase):
             self.assertEqual(result, expected[idx])
 
 
-@unittest.skipIf(not have_gpg(), "gpg not found")
 class TestCommon(unittest.TestCase):
     """Test common functions of the in_toto._gpg module."""
 
@@ -644,7 +687,7 @@ class TestGPGRSA(unittest.TestCase):
     def test_export_pubkey_error(self):
         """Test correct error is raised if function called incorrectly."""
         with self.assertRaises(KeyNotFoundError):
-            export_pubkey("not-a-key-id")
+            export_pubkey("not-a-key-id", homedir=self.gnupg_home)
 
     def test_export_pubkey(self):
         """export a public key and make sure the parameters are the right ones:
@@ -777,7 +820,7 @@ class TestGPGRSA(unittest.TestCase):
         )
         self.assertTrue(
             expected == str(ctx.exception),
-            f"\nexpected: {expected}\ngot:      {{ctx.exception}}",
+            f"\nexpected: {expected}\ngot:      {ctx.exception}",
         )
 
 
@@ -886,7 +929,7 @@ class TestGPGEdDSA(unittest.TestCase):
         # Create directory to run the tests without having everything blow up
         cls.working_dir = os.getcwd()
         cls.test_dir = os.path.realpath(tempfile.mkdtemp())
-        cls.gnupg_home = "dsa"
+        cls.gnupg_home = "eddsa"
 
         # Find keyrings
         keyrings = os.path.join(
@@ -946,25 +989,6 @@ class TestGPGEdDSA(unittest.TestCase):
         # Check that the signature can be successfully verified
         key = export_pubkey(self.default_keyid, homedir=self.gnupg_home)
         self.assertTrue(verify_signature(signature, key, test_data))
-
-    def test_get_pubkey_params_errors(self):
-        """Test eddsa.get_pubkey_params rejects malformed curve OID and MPIs."""
-        valid_oid = (
-            bytes([len(ED25519_PUBLIC_KEY_OID)]) + ED25519_PUBLIC_KEY_OID
-        )
-        # Bad curve OID
-        with self.assertRaises(PacketParsingError):
-            eddsa_get_pubkey_params(bytearray(b"\x01\x00"))
-        # Bad MPI bit length (encodes 32 bytes instead of 33)
-        with self.assertRaises(PacketParsingError):
-            eddsa_get_pubkey_params(
-                bytearray(valid_oid + b"\x01\x00" + b"\x00" * 32)
-            )
-        # Bad MPI prefix (0x41 instead of 0x40)
-        with self.assertRaises(PacketParsingError):
-            eddsa_get_pubkey_params(
-                bytearray(valid_oid + b"\x01\x07\x41" + b"\x00" * 32)
-            )
 
 
 if __name__ == "__main__":

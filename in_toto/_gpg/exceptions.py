@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Program Name>
   exceptions.py
@@ -13,8 +15,8 @@
   See LICENSE for licensing information.
 
 <Purpose>
-  Define Exceptions used in the gpg package. Following the practice from
-  securesystemslib the names chosen for exception classes should end in
+  Define Exceptions used in the gpg package. Following the practice in
+  in-toto, the names chosen for exception classes should end in
   'Error' (except where there is a good reason not to).
 
 """

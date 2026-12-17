@@ -40,9 +40,9 @@ import securesystemslib.exceptions
 from dateutil.parser import parse
 from dateutil.relativedelta import relativedelta
 
-import in_toto._gpg.functions
 import in_toto.exceptions
 import in_toto.rulelib
+from in_toto._gpg import functions as gpg_functions
 from in_toto.formats import (
     _check_hex,
     _check_hex_list,
@@ -339,9 +339,7 @@ class Layout(Signable):
         if gpg_home:  # pragma: no branch
             _check_str(gpg_home)
 
-        key = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
-            gpg_keyid, homedir=gpg_home
-        )
+        key = gpg_functions.export_pubkey(gpg_keyid, homedir=gpg_home)
         return self.add_functionary_key(key)
 
     def add_functionary_keys_from_paths(self, key_path_list):

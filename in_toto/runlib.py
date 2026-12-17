@@ -40,9 +40,9 @@ from collections import defaultdict
 
 from securesystemslib.signer import Signer
 
-import in_toto._gpg.functions
 import in_toto.exceptions
 import in_toto.settings
+from in_toto._gpg import functions as gpg_functions
 from in_toto.formats import _check_hex, _check_str, _check_str_list
 from in_toto.models._signer import GPGSigner
 from in_toto.models.link import (
@@ -962,9 +962,7 @@ def in_toto_record_stop(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0
 
     elif gpg_keyid:
         LOG.info("Verifying preliminary link signature using passed gpg key...")
-        gpg_pubkey = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
-            gpg_keyid, gpg_home
-        )
+        gpg_pubkey = gpg_functions.export_pubkey(gpg_keyid, gpg_home)
         keyid = gpg_pubkey["keyid"]
         verification_key = gpg_pubkey
 
@@ -988,9 +986,7 @@ def in_toto_record_stop(  # noqa: C901, PLR0912, PLR0913, PLR0914, PLR0915, PLR0
         else:
             keyid = link_metadata.signatures[0]["keyid"]
 
-        gpg_pubkey = in_toto._gpg.functions.export_pubkey(  # noqa: SLF001
-            keyid, gpg_home
-        )
+        gpg_pubkey = gpg_functions.export_pubkey(keyid, gpg_home)
         verification_key = gpg_pubkey
 
     link_metadata.verify_signature(verification_key)

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Module Name>
   constants.py
@@ -19,12 +21,9 @@
 from __future__ import annotations
 
 import functools
-import logging
 import os
 import shlex
 import subprocess
-
-log = logging.getLogger(__name__)
 
 GPG_TIMEOUT = 10
 
@@ -71,11 +70,6 @@ def gpg_command() -> str:
 def have_gpg() -> bool:
     """Returns True if a gpg_command is available."""
     return bool(gpg_command())
-
-
-def gpg_version_command() -> list[str]:
-    """Returns the command to get the current GPG version."""
-    return shlex.split(f"{gpg_command()} --version")
 
 
 FULLY_SUPPORTED_MIN_VERSION = "2.1.0"

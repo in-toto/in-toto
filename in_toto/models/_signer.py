@@ -160,10 +160,9 @@ class GPGSigner(Signer):
         Arguments:
           payload: The bytes to be signed.
         Raises:
-          securesystemslib.exceptions.FormatError:
-            If the keyid is invalid.
           ValueError: the gpg command failed to create a valid signature.
-          OSError: the gpg command is not present or non-executable.
+          OSError: the gpg command is not present, non-executable, or returned
+            a non-zero exit code.
           in_toto._gpg.exceptions.KeyNotFoundError: the used gpg version is
             not fully supported and no public key can be found for short keyid.
           Returns:
@@ -285,10 +284,7 @@ class GPGKey(Key):
                 raise exceptions.UnverifiedSignatureError(
                     f"Failed to verify signature by {self.keyid}"
                 )
-        except (
-            exceptions.FormatError,
-            gpg_exceptions.KeyExpirationError,
-        ) as e:
+        except gpg_exceptions.KeyExpirationError as e:
             raise exceptions.VerificationError(
                 f"Unknown failure to verify signature by {self.keyid}"
             ) from e

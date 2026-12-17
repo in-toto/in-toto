@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Module Name>
   handlers.py

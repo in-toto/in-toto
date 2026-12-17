@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """
 <Module Name>
   util.py
@@ -16,7 +18,6 @@
 """
 
 import binascii
-import logging
 import struct
 
 from cryptography.hazmat import backends
@@ -24,8 +25,6 @@ from cryptography.hazmat.primitives import hashes as hashing
 
 from in_toto._gpg import constants
 from in_toto._gpg.exceptions import PacketParsingError
-
-log = logging.getLogger(__name__)
 
 
 def get_mpi_length(data):
