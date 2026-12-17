@@ -314,27 +314,27 @@ class Metablock(Metadata, ValidationMixin):
     def sign_gpg(self, gpg_keyid=None, gpg_home=None):
         """Creates signature over signable with gpg and adds it to signatures.
 
-    Uses the UTF-8 encoded canonical JSON byte representation of the signable
-    attribute to create signatures deterministically.
+        Uses the UTF-8 encoded canonical JSON byte representation of the signable
+        attribute to create signatures deterministically.
 
-    Arguments:
-      gpg_keyid (optional): A keyid used to identify a local gpg signing key.
-          If omitted the default signing key is used.
+        Arguments:
+          gpg_keyid (optional): A keyid used to identify a local gpg signing key.
+              If omitted the default signing key is used.
 
-      gpg_home (optional): A path to the gpg home directory. If not set the
-          default gpg home directory is used.
+          gpg_home (optional): A path to the gpg home directory. If not set the
+              default gpg home directory is used.
 
-    Raises:
-      ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
-        gpg signing errors.
+        Raises:
+          ValueError, OSError, in_toto._gpg.exceptions.KeyNotFoundError:
+            gpg signing errors.
 
-    Side Effects:
-      Calls system gpg command in a subprocess.
+        Side Effects:
+          Calls system gpg command in a subprocess.
 
-    Returns:
-      The signature.
+        Returns:
+          The signature.
 
-    """
+        """
         signature = in_toto._gpg.functions.create_signature(  # noqa: SLF001
             self.signed.signable_bytes, gpg_keyid, gpg_home
         )

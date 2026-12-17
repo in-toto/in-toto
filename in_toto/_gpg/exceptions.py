@@ -44,9 +44,12 @@ class KeyExpirationError(Exception):
         self.key = key
 
     def __str__(self):
-        creation_time = datetime.datetime.utcfromtimestamp(self.key["creation_time"])
-        expiration_time = datetime.datetime.utcfromtimestamp(
-            self.key["creation_time"] + self.key["validity_period"]
+        creation_time = datetime.datetime.fromtimestamp(
+            self.key["creation_time"], datetime.timezone.utc
+        )
+        expiration_time = datetime.datetime.fromtimestamp(
+            self.key["creation_time"] + self.key["validity_period"],
+            datetime.timezone.utc,
         )
         validity_period = expiration_time - creation_time
 

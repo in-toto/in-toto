@@ -155,9 +155,10 @@ def create_signature(content, keyid=None, homedir=None, timeout=GPG_TIMEOUT):
         log.warning(
             "The created signature does not include the hashed subpacket"
             " '33' (full keyid). You probably have a gpg version"
-            f" <{FULLY_SUPPORTED_MIN_VERSION}."
+            " <%s."
             " We will export the public keys associated with the short keyid to"
-            " compute the full keyid."
+            " compute the full keyid.",
+            FULLY_SUPPORTED_MIN_VERSION,
         )
 
         short_keyid = signature["short_keyid"]
@@ -172,7 +173,9 @@ def create_signature(content, keyid=None, homedir=None, timeout=GPG_TIMEOUT):
 
         # ... or one of the subkeys, and add the full keyid to the signature dict.
         else:
-            for sub_key_full_keyid in list(public_key_bundle.get("subkeys", {}).keys()):
+            for sub_key_full_keyid in list(
+                public_key_bundle.get("subkeys", {}).keys()
+            ):
                 if sub_key_full_keyid.endswith(short_keyid.lower()):
                     signature["keyid"] = sub_key_full_keyid
                     break
@@ -240,7 +243,9 @@ def verify_signature(signature_object, pubkey_info, content):
     ):
         raise KeyExpirationError(verification_key)
 
-    return handler.verify_signature(signature_object, verification_key, content, SHA256)
+    return handler.verify_signature(
+        signature_object, verification_key, content, SHA256
+    )
 
 
 def export_pubkey(keyid, homedir=None, timeout=GPG_TIMEOUT):
@@ -281,9 +286,7 @@ def export_pubkey(keyid, homedir=None, timeout=GPG_TIMEOUT):
     )
 
     key_packet = gpg_process.stdout
-    key_bundle = get_pubkey_bundle(key_packet, keyid)
-
-    return key_bundle
+    return get_pubkey_bundle(key_packet, keyid)
 
 
 def export_pubkeys(keyids, homedir=None, timeout=GPG_TIMEOUT):

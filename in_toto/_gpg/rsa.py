@@ -42,9 +42,7 @@ def create_pubkey(pubkey_info):
     """
     e = int(pubkey_info["keyval"]["public"]["e"], 16)
     n = int(pubkey_info["keyval"]["public"]["n"], 16)
-    pubkey = rsa.RSAPublicNumbers(e, n).public_key(backends.default_backend())
-
-    return pubkey
+    return rsa.RSAPublicNumbers(e, n).public_key(backends.default_backend())
 
 
 def get_pubkey_params(data):

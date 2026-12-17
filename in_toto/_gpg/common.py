@@ -151,7 +151,7 @@ def parse_pubkey_payload(data):
     }
 
 
-def parse_pubkey_bundle(data):
+def parse_pubkey_bundle(data):  # noqa: C901
     """
     <Purpose>
       Parse packets from passed gpg public key data, associating self-signatures
@@ -276,7 +276,9 @@ def parse_pubkey_bundle(data):
                 else:
                     # If no packets are available for any of above types (yet), the
                     # signature belongs to the primary key
-                    key_bundle[PACKET_TYPE_PRIMARY_KEY]["signatures"].append(packet)
+                    key_bundle[PACKET_TYPE_PRIMARY_KEY]["signatures"].append(
+                        packet
+                    )
 
             else:
                 packets_list = [
@@ -287,9 +289,11 @@ def parse_pubkey_bundle(data):
                     PACKET_TYPE_SIGNATURE,
                 ]
                 log.info(
-                    f"Ignoring gpg key packet '{packet_type}', "
+                    "Ignoring gpg key packet '%s', "
                     "we only handle packets of "
-                    f"types '{packets_list}' (see RFC4880 4.3. Packet Tags)."
+                    "types '%s' (see RFC4880 4.3. Packet Tags).",
+                    packet_type,
+                    packets_list,
                 )
 
         # Both errors might be raised in parse_packet_header and in this loop
@@ -304,7 +308,7 @@ def parse_pubkey_bundle(data):
     return key_bundle
 
 
-def _assign_certified_key_info(bundle):
+def _assign_certified_key_info(bundle):  # noqa: C901
     """
     <Purpose>
       Helper function to verify User ID certificates corresponding to a gpg
@@ -357,12 +361,14 @@ def _assign_certified_key_info(bundle):
                 )
                 # verify_signature requires a "keyid" even if it is short.
                 # (see parse_signature_packet for more information about keyids)
-                signature["keyid"] = signature["keyid"] or signature["short_keyid"]
+                signature["keyid"] = (
+                    signature["keyid"] or signature["short_keyid"]
+                )
 
             # TODO: Revise exception taxonomy:
             # It's okay to ignore some exceptions (unsupported algorithms etc.) but
             # we should blow up if a signature is malformed (missing subpackets).
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 log.info(e)
                 continue
 
@@ -370,9 +376,8 @@ def _assign_certified_key_info(bundle):
                 signature["keyid"]
             ):
                 log.info(
-                    "Ignoring User ID certificate issued by '{}'.".format(
-                        signature["keyid"]
-                    )
+                    "Ignoring User ID certificate issued by '%s'.",
+                    signature["keyid"],
                 )
                 continue
 
@@ -385,9 +390,8 @@ def _assign_certified_key_info(bundle):
 
             if not is_valid:
                 log.info(
-                    "Ignoring invalid User ID self-certificate issued by '{}'.".format(
-                        signature["keyid"]
-                    )
+                    "Ignoring invalid User ID self-certificate issued by '%s'.",
+                    signature["keyid"],
                 )
                 continue
 
@@ -428,7 +432,10 @@ def _assign_certified_key_info(bundle):
             if is_primary_user and not tmp_is_primary_user:
                 continue
 
-            if not sig_creation_time or sig_creation_time < tmp_sig_creation_time:
+            if (
+                not sig_creation_time
+                or sig_creation_time < tmp_sig_creation_time
+            ):
                 # This is the most recent certificate that has a validity_period and
                 # doesn't have lower priority in regard to the primary user id flag. We
                 # accept it the keys validty_period, until we get a newer value from
@@ -440,7 +447,9 @@ def _assign_certified_key_info(bundle):
                 sig_creation_time = tmp_sig_creation_time
 
     if validity_period is not None:
-        bundle[PACKET_TYPE_PRIMARY_KEY]["key"]["validity_period"] = validity_period
+        bundle[PACKET_TYPE_PRIMARY_KEY]["key"]["validity_period"] = (
+            validity_period
+        )
 
     return bundle[PACKET_TYPE_PRIMARY_KEY]["key"]
 
@@ -482,13 +491,15 @@ def _get_verified_subkeys(bundle):
             )
 
         # TODO: Revise exception taxonomy
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.info(e)
             continue
 
         # Construct signed content (see RFC4880 section 5.2.4. paragraph 3)
         signed_content = (
-            bundle[PACKET_TYPE_PRIMARY_KEY]["packet"] + b"\x99" + subkey_packet[1:]
+            bundle[PACKET_TYPE_PRIMARY_KEY]["packet"]
+            + b"\x99"
+            + subkey_packet[1:]
         )
 
         # Filter sub key binding signature from other signatures, e.g. subkey
@@ -504,11 +515,13 @@ def _get_verified_subkeys(bundle):
                 )
                 # verify_signature requires a "keyid" even if it is short.
                 # (see parse_signature_packet for more information about keyids)
-                signature["keyid"] = signature["keyid"] or signature["short_keyid"]
+                signature["keyid"] = (
+                    signature["keyid"] or signature["short_keyid"]
+                )
                 key_binding_signatures.append(signature)
 
             # TODO: Revise exception taxonomy
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 log.info(e)
                 continue
         # NOTE: As per the V4 key structure diagram in RFC4880 section 12.1., a
@@ -520,10 +533,10 @@ def _get_verified_subkeys(bundle):
         # an *embedded primary key binding signature*.
         if len(key_binding_signatures) != 1:
             log.info(
-                "Ignoring subkey '{}' due to wrong amount of key binding "
-                "signatures ({}), must be exactly 1.".format(
-                    subkey["keyid"], len(key_binding_signatures)
-                )
+                "Ignoring subkey '%s' due to wrong amount of key binding "
+                "signatures (%d), must be exactly 1.",
+                subkey["keyid"],
+                len(key_binding_signatures),
             )
             continue
         is_valid = handler.verify_signature(
@@ -535,16 +548,17 @@ def _get_verified_subkeys(bundle):
 
         if not is_valid:
             log.info(
-                "Ignoring subkey '{}' due to invalid key binding signature.".format(
-                    subkey["keyid"]
-                )
+                "Ignoring subkey '%s' due to invalid key binding signature.",
+                subkey["keyid"],
             )
             continue
 
         # If the signature is valid, we may also extract relevant information from
         # its "info" field (e.g. subkey expiration date) and assign to it to the
         # subkey here
-        validity_period = signature["info"]["subpackets"].get(KEY_EXPIRATION_SUBPACKET)
+        validity_period = signature["info"]["subpackets"].get(
+            KEY_EXPIRATION_SUBPACKET
+        )
         if validity_period is not None:
             subkey["validity_period"] = struct.unpack(">I", validity_period)[0]
 
@@ -613,12 +627,11 @@ def get_pubkey_bundle(data, keyid):
         if public_key and public_key["keyid"].endswith(keyid.lower()):
             if idx > 1:
                 log.debug(
-                    "Exporting master key '{}' including subkeys '{}' for"
-                    " passed keyid '{}'.".format(
-                        master_public_key["keyid"],
-                        ", ".join(list(sub_public_keys.keys())),
-                        keyid,
-                    )
+                    "Exporting master key '%s' including subkeys '%s' for"
+                    " passed keyid '%s'.",
+                    master_public_key["keyid"],
+                    ", ".join(list(sub_public_keys.keys())),
+                    keyid,
                 )
             break
 
@@ -635,7 +648,7 @@ def get_pubkey_bundle(data, keyid):
 
 
 # ruff: noqa: PLR0912, PLR0915
-def parse_signature_packet(
+def parse_signature_packet(  # noqa: C901
     data,
     supported_signature_types=None,
     supported_hash_algorithms=None,
@@ -804,12 +817,11 @@ def parse_signature_packet(
         subpacket_type, subpacket_data = subpacket_tuple
 
         # Warn if expiration subpacket is not hashed
-        if subpacket_type == KEY_EXPIRATION_SUBPACKET:
-            if not is_hashed:
-                log.warning(
-                    "Expiration subpacket not hashed, gpg client possibly "
-                    "exporting a weakly configured key."
-                )
+        if subpacket_type == KEY_EXPIRATION_SUBPACKET and not is_hashed:
+            log.warning(
+                "Expiration subpacket not hashed, gpg client possibly "
+                "exporting a weakly configured key."
+            )
 
         # Full keyids are only available in newer signatures
         # (see RFC4880 and rfc4880bis-06 5.2.3.1.)
@@ -863,7 +875,9 @@ def parse_signature_packet(
 
     signature_data = {
         "keyid": keyid,
-        "other_headers": binascii.hexlify(data[:other_headers_ptr]).decode("ascii"),
+        "other_headers": binascii.hexlify(data[:other_headers_ptr]).decode(
+            "ascii"
+        ),
         "signature": binascii.hexlify(signature).decode("ascii"),
     }
 

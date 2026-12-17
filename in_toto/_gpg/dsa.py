@@ -46,11 +46,9 @@ def create_pubkey(pubkey_info):
     p = int(pubkey_info["keyval"]["public"]["p"], 16)
     q = int(pubkey_info["keyval"]["public"]["q"], 16)
     parameter_numbers = dsa.DSAParameterNumbers(p, q, g)
-    pubkey = dsa.DSAPublicNumbers(y, parameter_numbers).public_key(
+    return dsa.DSAPublicNumbers(y, parameter_numbers).public_key(
         backends.default_backend()
     )
-
-    return pubkey
 
 
 def get_pubkey_params(data):
@@ -148,9 +146,7 @@ def get_signature_params(data):
     s = int(binascii.hexlify(s), 16)
     r = int(binascii.hexlify(r), 16)
 
-    signature = dsautils.encode_dss_signature(r, s)
-
-    return signature
+    return dsautils.encode_dss_signature(r, s)
 
 
 def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):

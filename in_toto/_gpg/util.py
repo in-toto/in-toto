@@ -15,9 +15,6 @@
   general-purpose utilities for binary data handling and pgp data parsing
 """
 
-# ruff: noqa: PLR2004
-# (disbales "Magic value used in comparison", like on line 150)
-
 import binascii
 import logging
 import struct
@@ -89,7 +86,7 @@ def hash_object(headers, algorithm, content):
     return hasher.finalize()
 
 
-def parse_packet_header(data, expected_type=None):  # noqa: PLR0912
+def parse_packet_header(data, expected_type=None):  # noqa: C901, PLR0912
     """
     <Purpose>
       Parse out packet type and header and body lengths from an RFC4880 packet.

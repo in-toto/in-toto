@@ -160,9 +160,7 @@ def create_pubkey(pubkey_info):
 
     """
     public_bytes = binascii.unhexlify(pubkey_info["keyval"]["public"]["q"])
-    public_key = pyca_ed25519.Ed25519PublicKey.from_public_bytes(public_bytes)
-
-    return public_key
+    return pyca_ed25519.Ed25519PublicKey.from_public_bytes(public_bytes)
 
 
 def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):
@@ -206,7 +204,9 @@ def verify_signature(signature_object, pubkey_info, content, hash_algorithm_id):
     )
 
     try:
-        pubkey_object.verify(binascii.unhexlify(signature_object["signature"]), digest)
+        pubkey_object.verify(
+            binascii.unhexlify(signature_object["signature"]), digest
+        )
         return True
 
     except InvalidSignature:

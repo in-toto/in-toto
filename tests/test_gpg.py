@@ -47,10 +47,17 @@ from in_toto._gpg.constants import (
     SHA1,
     SHA256,
     SHA512,
+    gpg_command,
+    gpg_version_command,
     have_gpg,
+    is_available_gnupg,
 )
 from in_toto._gpg.dsa import create_pubkey as dsa_create_pubkey
-from in_toto._gpg.eddsa import ED25519_SIG_LENGTH
+from in_toto._gpg.eddsa import (
+    ED25519_PUBLIC_KEY_OID,
+    ED25519_SIG_LENGTH,
+    get_pubkey_params as eddsa_get_pubkey_params,
+)
 from in_toto._gpg.exceptions import (
     KeyExpirationError,
     KeyNotFoundError,
@@ -77,7 +84,7 @@ class GPGTestUtils:
     """GPG Test utility class"""
 
     @staticmethod
-    def ignore_not_found_error(function, path, exc_info):
+    def ignore_not_found_error(_function, _path, exc_info):
         """Callback that ignores FileNotFoundError"""
         _, error, _ = exc_info
         if not isinstance(error, FileNotFoundError):
@@ -109,17 +116,53 @@ class TestUtil(unittest.TestCase):
             self.assertEqual(result, "C:/Users/me/gnupg")
 
         # Cygwin/MSYS2 GPG on Windows — cygwin-style path
-        with (
-            patch("in_toto._gpg.functions.gpg_command", return_value="gpg"),
-            patch("os.name", "nt"),
-        ):
+        p_gpg = patch("in_toto._gpg.functions.gpg_command", return_value="gpg")
+        with p_gpg, patch("os.name", "nt"):
             result = _homedir_to_gpg_arg("C:\\Users\\me\\gnupg")
             self.assertEqual(result, "/c/Users/me/gnupg")
+
+            # Relative path (no drive letter) on Windows
+            result = _homedir_to_gpg_arg("relative\\gnupg")
+            self.assertEqual(result, "relative/gnupg")
 
         # POSIX — unchanged
         with patch("os.name", "posix"):
             result = _homedir_to_gpg_arg("/home/user/gpg")
             self.assertEqual(result, "/home/user/gpg")
+
+    def test_gpg_command_discovery(self):
+        """Test gpg_command, is_available_gnupg, and gpg_version_command."""
+        # Explicit timeout passed to is_available_gnupg
+        with patch("in_toto._gpg.constants.subprocess.run") as mock_run:
+            is_available_gnupg.cache_clear()
+            self.assertTrue(is_available_gnupg("custom-gpg", timeout=5))
+            self.assertEqual(mock_run.call_args.kwargs["timeout"], 5)
+            is_available_gnupg.cache_clear()
+
+        env_target = "in_toto._gpg.constants.GPG_ENV_COMMAND"
+        avail_target = "in_toto._gpg.constants.is_available_gnupg"
+
+        # GNUPG env var available
+        p_env = patch(env_target, "env-gpg")
+        with p_env, patch(avail_target, return_value=True):
+            self.assertEqual(gpg_command(), "env-gpg")
+            self.assertEqual(gpg_version_command(), ["env-gpg", "--version"])
+
+        # GNUPG env var unavailable falls through to empty string
+        p_missing = patch(env_target, "missing-gpg")
+        with p_missing, patch(avail_target, return_value=False):
+            self.assertEqual(gpg_command(), "")
+
+        # gpg2 available when GNUPG env var is unset
+        p_avail_gpg2 = patch(
+            avail_target, side_effect=lambda cmd: cmd == "gpg2"
+        )
+        with patch(env_target, None), p_avail_gpg2:
+            self.assertEqual(gpg_command(), "gpg2")
+
+        # Neither gpg2 nor gpg available
+        with patch(env_target, None), patch(avail_target, return_value=False):
+            self.assertEqual(gpg_command(), "")
 
     def test_parse_packet_header(self):
         """Test parse_packet_header with manually crafted data."""
@@ -262,10 +305,12 @@ class TestCommon(unittest.TestCase):
         based on real gpg key data (see self.raw_key_bundle)."""
         # Extract sample (legitimate) user ID packet and pass as first packet to
         # raise first packet must be primary key error
-        user_id_packet = list(self.raw_key_bundle[PACKET_TYPE_USER_ID].keys())[0]
+        user_id_packet = next(iter(self.raw_key_bundle[PACKET_TYPE_USER_ID]))
         # Extract sample (legitimate) primary key packet and pass as first two
         # packets to raise unexpected second primary key error
-        primary_key_packet = self.raw_key_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"]
+        primary_key_packet = self.raw_key_bundle[PACKET_TYPE_PRIMARY_KEY][
+            "packet"
+        ]
         # Create incomplete packet to re-raise header parsing IndexError as
         # PacketParsingError
         incomplete_packet = bytearray([0b01111111])
@@ -285,11 +330,9 @@ class TestCommon(unittest.TestCase):
         # Create empty packet of unsupported type 66 (bit 0-5) and length 0 and
         # pass as second packet to provoke skipping of unsupported packet
         unsupported_packet = bytearray([0b01111111, 0])
-        with patch("in_toto._gpg.common.log") as mock_log:
+        with self.assertLogs("in_toto._gpg.common", level="INFO") as cm:
             parse_pubkey_bundle(primary_key_packet + unsupported_packet)
-            self.assertTrue(
-                "Ignoring gpg key packet '63'" in mock_log.info.call_args[0][0]
-            )
+            self.assertTrue("Ignoring gpg key packet '63'" in cm.output[-1])
 
     def test_parse_pubkey_bundle(self):
         """Assert presence of packets expected returned from `parse_pubkey_bundle`
@@ -312,7 +355,9 @@ class TestCommon(unittest.TestCase):
 
         parsed_raw_packet = parse_pubkey_payload(
             bytearray(
-                self.raw_key_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"][header_len:]
+                self.raw_key_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"][
+                    header_len:
+                ]
             )
         )
 
@@ -381,10 +426,12 @@ class TestCommon(unittest.TestCase):
         ]
 
         for bundle, expected_msg in test_data:
-            with patch("in_toto._gpg.common.log") as mock_log:
+            with self.assertLogs("in_toto._gpg.common", level="INFO") as cm:
                 _assign_certified_key_info(bundle)
-                msg = str(mock_log.info.call_args[0][0])
-                self.assertTrue(expected_msg in msg, f"'{expected_msg}' not in '{msg}'")
+                msg = cm.output[-1]
+                self.assertTrue(
+                    expected_msg in msg, f"'{expected_msg}' not in '{msg}'"
+                )
 
     def test_assign_certified_key_info_expiration(self):
         """Test assignment of key expiration date in
@@ -412,9 +459,7 @@ class TestCommon(unittest.TestCase):
         # "Test Expiration II" has the primary user ID flag set and therefor has
         # the highest priority.
         key = _assign_certified_key_info(self.raw_expired_key_bundle)
-        self.assertTrue(
-            key["validity_period"] == 87901  # noqa: PLR2004
-        )  # ~ 1 day
+        self.assertTrue(key["validity_period"] == 87901)  # ~ 1 day
 
         # Test ambiguity resolution scheme with 2 User IDs
         #   :user ID packet: "Test Expiration III <test@expir.three>"
@@ -423,13 +468,13 @@ class TestCommon(unittest.TestCase):
         # Neither packet has the primary user ID flag set.
         # "Test Expiration III" has the highest priority.
         raw_key_bundle = deepcopy(self.raw_expired_key_bundle)
-        user_id_items = list(reversed(raw_key_bundle[PACKET_TYPE_USER_ID].items()))
+        user_id_items = list(
+            reversed(raw_key_bundle[PACKET_TYPE_USER_ID].items())
+        )
         del user_id_items[1]
         raw_key_bundle[PACKET_TYPE_USER_ID] = OrderedDict(user_id_items)
         key = _assign_certified_key_info(raw_key_bundle)
-        self.assertTrue(
-            key["validity_period"] == 87901  # noqa: PLR2004
-        )  # ~ 1 day
+        self.assertTrue(key["validity_period"] == 87901)  # ~ 1 day
 
     def test_get_verified_subkeys_errors(self):
         """Test _get_verified_subkeys errors with manually crafted data based on
@@ -456,21 +501,25 @@ class TestCommon(unittest.TestCase):
 
         # Remove sigs to trigger not enough sigs error
         not_enough_sigs_bundle = deepcopy(self.raw_key_bundle)
-        packet, packet_data = not_enough_sigs_bundle[PACKET_TYPE_SUB_KEY].popitem()
+        packet, packet_data = not_enough_sigs_bundle[
+            PACKET_TYPE_SUB_KEY
+        ].popitem()
         packet_data["signatures"] = []
         not_enough_sigs_bundle[PACKET_TYPE_SUB_KEY][packet] = packet_data
 
         # Duplicate sig to trigger wrong amount signatures
         too_many_sigs_bundle = deepcopy(self.raw_key_bundle)
-        packet, packet_data = too_many_sigs_bundle[PACKET_TYPE_SUB_KEY].popitem()
+        packet, packet_data = too_many_sigs_bundle[
+            PACKET_TYPE_SUB_KEY
+        ].popitem()
         packet_data["signatures"] = packet_data["signatures"] * 2
         too_many_sigs_bundle[PACKET_TYPE_SUB_KEY][packet] = packet_data
 
         # Tamper with primary key to trigger signature verification error
         invalid_sig_bundle = deepcopy(self.raw_key_bundle)
-        invalid_sig_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"] = invalid_sig_bundle[
-            PACKET_TYPE_PRIMARY_KEY
-        ]["packet"][:-1]
+        invalid_sig_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"] = (
+            invalid_sig_bundle[PACKET_TYPE_PRIMARY_KEY]["packet"][:-1]
+        )
 
         test_data = [
             (bad_subkey_bundle, "Pubkey packet version '3' not supported"),
@@ -487,10 +536,12 @@ class TestCommon(unittest.TestCase):
         ]
 
         for bundle, expected_msg in test_data:
-            with patch("in_toto._gpg.common.log") as mock_log:
+            with self.assertLogs("in_toto._gpg.common", level="INFO") as cm:
                 _get_verified_subkeys(bundle)
-                msg = str(mock_log.info.call_args[0][0])
-                self.assertTrue(expected_msg in msg, f"'{expected_msg}' not in '{msg}'")
+                msg = cm.output[-1]
+                self.assertTrue(
+                    expected_msg in msg, f"'{expected_msg}' not in '{msg}'"
+                )
 
     def test_get_verified_subkeys(self):
         """Test correct assignment of subkey expiration date in
@@ -498,13 +549,17 @@ class TestCommon(unittest.TestCase):
         subkeys = _get_verified_subkeys(self.raw_expired_key_bundle)
         # Test subkey with validity period 175451, i.e. ~ 2 days
         self.assertTrue(
-            subkeys["0ce427fa3f0f50bc83a4a760ed95e1581691db4d"].get("validity_period")
-            == 175451  # noqa: PLR2004
+            subkeys["0ce427fa3f0f50bc83a4a760ed95e1581691db4d"].get(
+                "validity_period"
+            )
+            == 175451
         )
 
         # Test subkey  without validity period, i.e. it does not expire
         self.assertTrue(
-            subkeys["70cfabf1e2f1dc60ac5c7bca10cd20d3d5bcb6ef"].get("validity_period")
+            subkeys["70cfabf1e2f1dc60ac5c7bca10cd20d3d5bcb6ef"].get(
+                "validity_period"
+            )
             is None
         )
 
@@ -546,7 +601,7 @@ class TestCommon(unittest.TestCase):
                 parse_signature_packet(data)
             self.assertTrue(
                 expected_error_str in str(ctx.exception),
-                f"'{expected_error_str}' not in '{str(ctx.exception)}'",
+                f"'{expected_error_str}' not in '{ctx.exception!s}'",
             )
 
 
@@ -561,7 +616,7 @@ class TestGPGRSA(unittest.TestCase):
     unsupported_subkey_keyid = "611A9B648E16F54E8A7FAD5DA51E8CDF3B06524F"
     expired_key_keyid = "E8AC80C924116DABB51D4B987CB07D6D2C199C7C"
 
-    keyid_768C43 = "7B3ABB26B97B655AB9296BD15B0BD02E1C768C43"  # noqa: N815
+    keyid_768C43 = "7B3ABB26B97B655AB9296BD15B0BD02E1C768C43"
 
     @classmethod
     def setUpClass(cls):
@@ -575,7 +630,9 @@ class TestGPGRSA(unittest.TestCase):
 
         cls.test_dir = os.path.realpath(tempfile.mkdtemp())
         cls.gnupg_home = "rsa"
-        shutil.copytree(gpg_keyring_path, os.path.join(cls.test_dir, cls.gnupg_home))
+        shutil.copytree(
+            gpg_keyring_path, os.path.join(cls.test_dir, cls.gnupg_home)
+        )
         os.chdir(cls.test_dir)
 
     @classmethod
@@ -607,7 +664,9 @@ class TestGPGRSA(unittest.TestCase):
         with open(ssh_key_path, "rb") as fp:
             keydata = fp.read()
 
-        ssh_key = serialization.load_ssh_public_key(keydata, backends.default_backend())
+        ssh_key = serialization.load_ssh_public_key(
+            keydata, backends.default_backend()
+        )
 
         self.assertEqual(
             ssh_key.public_numbers().n, our_exported_key.public_numbers().n
@@ -625,7 +684,9 @@ class TestGPGRSA(unittest.TestCase):
         self.assertFalse(self.unsupported_subkey_keyid.lower() in subkey_keyids)
 
         # When passing the subkey keyid we also export the whole keybundle
-        key_data2 = export_pubkey(self.signing_subkey_keyid, homedir=self.gnupg_home)
+        key_data2 = export_pubkey(
+            self.signing_subkey_keyid, homedir=self.gnupg_home
+        )
         self.assertDictEqual(key_data, key_data2)
 
     def test_export_pubkeys(self):
@@ -765,7 +826,9 @@ class TestGPGDSA(unittest.TestCase):
         with open(pem_key_path, "rb") as fp:
             keydata = fp.read()
 
-        pem_key = serialization.load_pem_public_key(keydata, backends.default_backend())
+        pem_key = serialization.load_pem_public_key(
+            keydata, backends.default_backend()
+        )
 
         # make sure keys match
         self.assertEqual(
@@ -883,6 +946,25 @@ class TestGPGEdDSA(unittest.TestCase):
         # Check that the signature can be successfully verified
         key = export_pubkey(self.default_keyid, homedir=self.gnupg_home)
         self.assertTrue(verify_signature(signature, key, test_data))
+
+    def test_get_pubkey_params_errors(self):
+        """Test eddsa.get_pubkey_params rejects malformed curve OID and MPIs."""
+        valid_oid = (
+            bytes([len(ED25519_PUBLIC_KEY_OID)]) + ED25519_PUBLIC_KEY_OID
+        )
+        # Bad curve OID
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(bytearray(b"\x01\x00"))
+        # Bad MPI bit length (encodes 32 bytes instead of 33)
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(
+                bytearray(valid_oid + b"\x01\x00" + b"\x00" * 32)
+            )
+        # Bad MPI prefix (0x41 instead of 0x40)
+        with self.assertRaises(PacketParsingError):
+            eddsa_get_pubkey_params(
+                bytearray(valid_oid + b"\x01\x07\x41" + b"\x00" * 32)
+            )
 
 
 if __name__ == "__main__":
