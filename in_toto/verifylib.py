@@ -104,7 +104,8 @@ def load_links_for_layout(layout, link_dir_path):
       from the current directory.
 
       For each step the metadata might consist of multiple (thresholds) Link
-      or Layout (sub-layouts) files.
+      or Layout (sub-layouts) files. A Link whose signed name does not match
+      the name of the step is skipped.
 
     <Arguments>
       layout:
@@ -156,10 +157,27 @@ def load_links_for_layout(layout, link_dir_path):
 
                 try:
                     metadata = Metadata.load(filepath)
-                    links_per_step[keyid] = metadata
 
                 except OSError:
-                    pass
+                    continue
+
+                # The filename is not signed, only the link name is. Don't
+                # accept a link that was created for a different step.
+                payload = metadata.get_payload()
+                if (
+                    isinstance(payload, in_toto.models.link.Link)
+                    and payload.name != step.name
+                ):
+                    LOG.info(
+                        "Skipping link. Link name '%s' does not match step"
+                        " '%s' in '%s'",
+                        payload.name,
+                        step.name,
+                        filepath,
+                    )
+                    continue
+
+                links_per_step[keyid] = metadata
 
         # This is only a preliminary threshold check, based on (authorized)
         # filenames, to fail early. A more thorough signature-based threshold
