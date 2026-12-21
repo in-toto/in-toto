@@ -51,7 +51,7 @@ from in_toto.models.layout import (
     Step,
 )
 from in_toto.models.link import FILENAME_FORMAT, Link
-from in_toto.models.metadata import Metablock
+from in_toto.models.metadata import Envelope, Metablock
 from in_toto.rulelib import unpack_rule
 from in_toto.verifylib import (
     _raise_on_bad_retval,
@@ -1540,6 +1540,70 @@ class TestInTotoVerifyThresholdsGpgSubkeys(
 
         self.assertEqual(mock_log.info.call_args[0][0], "Skipping link. %s")
         self.assertIsInstance(mock_log.info.call_args[0][1], KeyExpirationError)
+
+
+class TestLoadLinksForLayout(unittest.TestCase, TmpDirMixin):
+    """Test verifylib.load_links_for_layout(layout, link_dir_path)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.set_up_test_dir()
+        cls.bob = SignerStore.ecdsa
+        cls.bob_pubkey = SignerStore.ecdsa_pub
+        cls.bob_keyid = cls.bob_pubkey["keyid"]
+
+        # Two steps authorized for the same functionary
+        cls.layout = Layout(
+            keys={cls.bob_keyid: cls.bob_pubkey},
+            steps=[
+                Step(name="lint", pubkeys=[cls.bob_keyid]),
+                Step(name="test", pubkeys=[cls.bob_keyid]),
+            ],
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tear_down_test_dir()
+
+    def _dump_link(self, metadata_cls, name, filename_step):
+        if metadata_cls is Metablock:
+            metadata = Metablock(signed=Link(name=name))
+        else:
+            metadata = Envelope.from_signable(Link(name=name))
+        metadata.create_signature(self.bob)
+        metadata.dump(
+            FILENAME_FORMAT.format(
+                step_name=filename_step, keyid=self.bob_keyid
+            )
+        )
+
+    def test_load_links_matching_step_names(self):
+        """Load links whose names match their steps."""
+        for metadata_cls in (Metablock, Envelope):
+            with self.subTest(metadata_cls=metadata_cls.__name__):
+                self._dump_link(metadata_cls, "lint", "lint")
+                self._dump_link(metadata_cls, "test", "test")
+
+                steps_metadata = load_links_for_layout(self.layout, ".")
+
+                for step_name in ("lint", "test"):
+                    link = steps_metadata[step_name][self.bob_keyid]
+                    self.assertEqual(link.get_payload().name, step_name)
+
+    def test_skip_link_for_other_step(self):
+        """Skip a link that is stored under the filename of another step."""
+        for metadata_cls in (Metablock, Envelope):
+            with self.subTest(metadata_cls=metadata_cls.__name__):
+                self._dump_link(metadata_cls, "lint", "lint")
+                # Validly signed link for step 'lint', stored as 'test' link
+                self._dump_link(metadata_cls, "lint", "test")
+
+                with self.assertRaises(
+                    in_toto.exceptions.LinkNotFoundError
+                ) as ctx:
+                    load_links_for_layout(self.layout, ".")
+
+                self.assertIn("Step 'test'", str(ctx.exception))
 
 
 class TestVerifySublayouts(unittest.TestCase, TmpDirMixin):
