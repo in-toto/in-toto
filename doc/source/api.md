@@ -12,6 +12,7 @@ in-toto metadata is signed with cryptographic keys via the *Signer API*
 in [securesystemslib](https://github.com/secure-systems-lab/securesystemslib)
 Please refer to its [documentation](https://python-securesystemslib.readthedocs.io/en/latest/signer.html)
 for details about loading a `Signer` for "Evidence Generation".
+See {doc}`key-generation` for generating key files with third-party tooling.
 
 Loading verification keys for "Supply Chain Verification" is
 documented [in-toto#663](https://github.com/in-toto/in-toto/issues/663).
