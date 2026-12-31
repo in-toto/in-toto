@@ -7,8 +7,8 @@ each tool, along with examples, are provided below.
 ```{admonition} Cryptographic Signatures
 
 in-toto metadata is signed with cryptographic keys. The CLI accepts key files
-in standard PEM format. See [in-toto#662](https://github.com/in-toto/in-toto/issues/662)
-for details about key generation.
+in standard PEM format. See {doc}`../key-generation` for details about key
+generation.
 ```
 
 ## Evidence Generation
