@@ -8,6 +8,7 @@ found at [in-toto.io](https://in-toto.io).
 :maxdepth: 2
 
 installing
+key-generation
 command-line-tools/index
 api
 model
