@@ -634,7 +634,9 @@ class Step(SupplyChainItem):
 
     def _validate_threshold(self):
         """Private method to check that the threshold field is set to an int."""
-        if not isinstance(self.threshold, int):
+        if isinstance(self.threshold, bool) or not isinstance(
+            self.threshold, int
+        ):
             raise securesystemslib.exceptions.FormatError(
                 f"Invalid threshold '{self.threshold}', value must be an int."
             )
