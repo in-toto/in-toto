@@ -34,7 +34,7 @@ def _err(arg, expected):
 
 
 def _check_int(arg):
-    if not isinstance(arg, int):
+    if isinstance(arg, bool) or not isinstance(arg, int):
         raise _err(arg, "int")
 
 
@@ -102,10 +102,10 @@ def _check_signature(arg):
     # NOTE: `GPGSignature` and `Signature` serialization formats are incompatible
     try:
         GPGSignature.from_dict(arg)
-    except KeyError:
+    except (KeyError, TypeError, ValueError):
         try:
             Signature.from_dict(deepcopy(arg))
-        except KeyError as e:
+        except (KeyError, TypeError, ValueError) as e:
             raise _err(arg, "signature dict") from e
 
 
@@ -115,10 +115,10 @@ def _check_public_key(arg):
     # NOTE: `GPGKey` and `Key` serialization formats are incompatible
     try:
         GPGKey.from_dict(arg["keyid"], arg)
-    except (KeyError, TypeError):
+    except (KeyError, TypeError, ValueError):
         try:
             Key.from_dict(arg["keyid"], deepcopy(arg))
-        except KeyError as e:
+        except (KeyError, TypeError, ValueError) as e:
             raise _err(arg, "public key dict") from e
 
 
