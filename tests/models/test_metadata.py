@@ -90,6 +90,31 @@ class TestMetablockValidator(unittest.TestCase):
         self.assertTrue(len(metablock.signatures) > 0)
         metablock._validate_signatures()
 
+    def test_validate_public_key_errors(self):
+        """Test that malformed public keys raise FormatError rather than TypeError/ValueError."""
+        layout = Layout()
+        layout.keys = {
+            "deadbeef": {
+                "keyid": "deadbeef",
+                "keytype": "unsupported",
+                "scheme": "ed25519",
+                "keyval": {"public": "1234"},
+            }
+        }
+        with self.assertRaises(FormatError):
+            layout._validate_keys()
+
+        layout.keys = {
+            "deadbeef": {
+                "keyid": 123,
+                "keytype": "rsa",
+                "scheme": "rsassa-pss-sha256",
+                "keyval": {"public": "1234"},
+            }
+        }
+        with self.assertRaises(FormatError):
+            layout._validate_keys()
+
 
 if __name__ == "__main__":
     unittest.main()
