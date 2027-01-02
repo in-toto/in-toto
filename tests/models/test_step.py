@@ -57,6 +57,13 @@ class TestStepValidator(unittest.TestCase):
         with self.assertRaises(securesystemslib.exceptions.FormatError):
             self.step.validate()
 
+        self.step.threshold = True
+        with self.assertRaises(securesystemslib.exceptions.FormatError):
+            self.step._validate_threshold()
+
+        with self.assertRaises(securesystemslib.exceptions.FormatError):
+            self.step.validate()
+
         self.step.threshold = 10
         self.step._validate_threshold()
         self.step.validate()
